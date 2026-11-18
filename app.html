@@ -49,12 +49,23 @@
     background: radial-gradient(120% 100% at 38% 50%, rgba(10,10,15,0) 55%, rgba(10,10,15,.45) 100%);
   }
   #back {
-    position: fixed; top: 18px; left: 20px; z-index: 6; display: inline-flex; align-items: center; gap: 8px;
+    display: inline-flex; align-items: center; gap: 8px;
     color: var(--text); text-decoration: none; font-weight: 700; letter-spacing: -.02em; font-size: 17px;
     padding: 8px 14px; border-radius: 12px; transition: background .2s;
     background: rgba(10,10,15,.5); border: 1px solid rgba(255,255,255,.08);
     backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   }
+  #topbar { position: fixed; top: 18px; left: 20px; z-index: 8; display: flex; align-items: center; gap: 8px; }
+  #custom-btn {
+    display: none; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--text); cursor: pointer;
+    padding: 8px 14px; border-radius: 12px; background: rgba(10,10,15,.5); border: 1px solid rgba(255,255,255,.08);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); transition: background .2s, border-color .2s;
+  }
+  html.scene-ready #custom-btn { display: inline-flex; }
+  #custom-btn:hover { background: rgba(10,10,15,.7); }
+  #custom-btn[aria-expanded="true"] { border-color: var(--accent); background: rgba(123,97,255,.25); }
+  #custom-btn svg { width: 16px; height: 16px; }
+  html.customizing #chat { display: none; }   /* під час кастомізації чат ховаємо: кімната на весь екран */
   #back span { color: var(--accent); }
   #back b { font-weight: 700; }
   #back small { font-weight: 500; font-size: 13px; color: var(--muted); }
@@ -148,6 +159,35 @@
   #acc-user .acts { display: flex; gap: 6px; flex-wrap: wrap; }
   .lnk { font: inherit; font-size: 12px; color: var(--muted); background: transparent; border: 1px solid var(--border); border-radius: 8px; padding: 4px 9px; cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
   .lnk:hover { color: var(--text); border-color: var(--muted); background: rgba(255,255,255,.05); }
+  /* ── Панель кастомізації ── */
+  #custom {
+    position: fixed; z-index: 7; top: 78px; left: 20px; bottom: 20px; width: 340px; display: flex; flex-direction: column;
+    border-radius: 22px; background: rgba(22,22,40,.8); border: 1px solid var(--border); overflow: hidden;
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  }
+  #custom header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
+  #custom header b { font-size: 16px; letter-spacing: -.01em; }
+  #custom-close { width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--text); font-size: 18px; line-height: 1; cursor: pointer; }
+  #custom-close:hover { background: rgba(255,255,255,.07); }
+  #custom-tabs { display: flex; gap: 4px; padding: 0 12px 10px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+  #custom-tabs button { flex: 1 1 auto; font: inherit; font-size: 13px; color: var(--muted); background: transparent; border: 0; border-radius: 9px; padding: 7px 8px; white-space: nowrap; cursor: pointer; transition: color .2s, background .2s; }
+  #custom-tabs button:hover { color: var(--text); }
+  #custom-tabs button[aria-selected="true"] { color: #fff; background: var(--accent); }
+  #custom-body { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 12px; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+  .opt { padding: 12px 0 4px; }
+  .opt-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+  .opt-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255,255,255,.14); cursor: pointer; padding: 0; position: relative; transition: transform .15s, border-color .15s; }
+  .sw:hover { transform: scale(1.1); }
+  .sw[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--accent); }
+  .sw.none { background: rgba(255,255,255,.06); }
+  .sw.none::after { content: ''; position: absolute; left: 50%; top: 3px; bottom: 3px; width: 2px; background: var(--muted); transform: translateX(-50%) rotate(45deg); }
+  .chip { font: inherit; font-size: 13px; color: var(--text); background: rgba(45,45,78,.5); border: 1px solid var(--border); border-radius: 10px; padding: 6px 11px; cursor: pointer; transition: background .15s, border-color .15s; }
+  .chip:hover { border-color: var(--muted); }
+  .chip[aria-pressed="true"] { background: rgba(123,97,255,.28); border-color: var(--accent); color: #fff; }
+  #custom footer { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border); }
+  #custom footer .lnk { padding: 8px 12px; font-size: 13px; }
+  #custom footer .primary { margin-left: auto; }
   .lnk.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
   .lnk.primary:hover { background: var(--accent-d); border-color: var(--accent-d); }
   .lnk.on { color: var(--text); border-color: var(--accent); background: rgba(123,97,255,.16); }
@@ -170,8 +210,9 @@
   /* ── мобільний ── */
   @media (max-width: 860px) {
     #chat { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 54dvh; border-radius: 18px; }
-    #back { top: 10px; left: 10px; }
+    #topbar { top: 10px; left: 10px; }
     #back small { display: none; }
+    #custom { top: auto; left: 10px; right: 10px; bottom: 10px; width: auto; height: 54dvh; }
     .msg { font-size: 14px; }
     #input { font-size: 16px; } /* без авто-зуму iOS */
   }
@@ -184,7 +225,13 @@
 
 <main id="layout">
   <section id="stage-wrap" aria-label="3D avatar">
-    <a id="back" href="index.html"><b><span>Avatary</span>AI</b><small data-i18n="back">← на сайт</small></a>
+    <div id="topbar">
+      <a id="back" href="index.html"><b><span>Avatary</span>AI</b><small data-i18n="back">← на сайт</small></a>
+      <button id="custom-btn" type="button" aria-expanded="false" aria-controls="custom">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.6-.3-1.1-.6-1.5-.3-.4-.4-.9-.4-1.5 0-1.1.9-2 2-2h2.3A3.7 3.7 0 0 0 21 10.3C21 6.2 17 3 12 3z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7" r="1" fill="currentColor"/></svg>
+        <span data-i18n="customize">Кастомізація</span>
+      </button>
+    </div>
     <div id="stage"></div>
     <div id="think-bubble" aria-hidden="true"><div class="b"><i></i><i></i><i></i></div></div>
     <div id="loader"><div class="ring"></div><span id="loader-text" data-i18n="loading">Завантажую кімнату…</span></div>
@@ -233,10 +280,24 @@
     </form>
     <div id="hint"><span id="hint-text" data-i18n="hint">Безкоштовно: до 20 повідомлень на добу.</span> · <a href="privacy.html" target="_blank" rel="noopener" data-i18n="privacy">Конфіденційність</a></div>
   </aside>
+
+  <aside id="custom" aria-label="Customize" hidden>
+    <header>
+      <b data-i18n="customize">Кастомізація</b>
+      <button id="custom-close" type="button" aria-label="Close">×</button>
+    </header>
+    <div id="custom-tabs" role="tablist"></div>
+    <div id="custom-body"></div>
+    <footer>
+      <button type="button" class="lnk" id="custom-random" data-i18n="cRandom">Випадково</button>
+      <button type="button" class="lnk" id="custom-reset" data-i18n="cReset">Скинути</button>
+      <button type="button" class="lnk primary" id="custom-done" data-i18n="cDone">Готово</button>
+    </footer>
+  </aside>
 </main>
 
 <script src="config.js?v=2"></script>
-<script src="assets/scene.bundle.js?v=2"></script>
-<script src="app.js?v=4"></script>
+<script src="assets/scene.bundle.js?v=3"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

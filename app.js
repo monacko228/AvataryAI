@@ -26,6 +26,8 @@ const TXT = {
     confirmDelChat: "Видалити цей чат?", delChat: "Видалити чат",
     confirmDelete: "Видалити акаунт і всю історію назавжди? Це незворотно.",
     deleted: "Акаунт і історію видалено.",
+    customize: "Кастомізація", cRandom: "Випадково", cReset: "Скинути", cDone: "Готово",
+    gDecor: "Декор", gDesk: "На столі", gExtra: "Додатково",
   },
   en: {
     back: "← to site", loading: "Loading the room…", placeholder: "Say something…", mute: "Voice",
@@ -48,6 +50,8 @@ const TXT = {
     confirmDelChat: "Delete this chat?", delChat: "Delete chat",
     confirmDelete: "Delete your account and all history forever? This can't be undone.",
     deleted: "Account and history deleted.",
+    customize: "Customize", cRandom: "Random", cReset: "Reset", cDone: "Done",
+    gDecor: "Decor", gDesk: "On the desk", gExtra: "Extras",
   },
 }[LANG];
 
@@ -304,6 +308,81 @@ function initAccountButtons() {
   });
 }
 
+// ── Кастомізація кімнати й персонажа ──────────────────────────
+function initCustomizer() {
+  const scene = window.AvatarScene;
+  const panel = $("custom"), btn = $("custom-btn");
+  if (!scene || !scene.catalog || !panel || !btn || btn.dataset.ready) return;
+  btn.dataset.ready = "1";
+  const lbl = (o) => (o.label && (o.label[LANG] || o.label.uk)) || "";
+  const GROUP_HEAD = { room: TXT.gDecor, furniture: TXT.gDesk, accessories: TXT.gExtra };
+  let tab = scene.catalog[0].id;
+
+  function renderTabs() {
+    const box = $("custom-tabs");
+    box.textContent = "";
+    scene.catalog.forEach((g) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", g.id === tab ? "true" : "false");
+      b.textContent = g.title[LANG] || g.title.uk;
+      b.addEventListener("click", () => { tab = g.id; renderTabs(); renderBody(); $("custom-body").scrollTop = 0; });
+      box.appendChild(b);
+    });
+  }
+
+  function pick(key, value) { scene.setLook({ [key]: value }); renderBody(); }
+
+  function renderBody() {
+    const body = $("custom-body"), look = scene.getLook(), g = scene.catalog.find((x) => x.id === tab);
+    const keep = body.scrollTop;
+    body.textContent = "";
+    const block = (label) => {
+      const o = document.createElement("div"); o.className = "opt";
+      const l = document.createElement("div"); l.className = "opt-label"; l.textContent = label;
+      const c = document.createElement("div"); c.className = "opt-ctl";
+      o.append(l, c); body.appendChild(o); return c;
+    };
+    let toggles = null;
+    g.items.forEach((it) => {
+      if (it.type === "toggle") {
+        if (!toggles) toggles = block(GROUP_HEAD[g.id] || TXT.gExtra);
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "chip"; b.textContent = lbl(it);
+        b.setAttribute("aria-pressed", look[it.key] ? "true" : "false");
+        b.addEventListener("click", () => pick(it.key, !look[it.key]));
+        toggles.appendChild(b);
+        return;
+      }
+      const ctl = block(lbl(it));
+      it.options.forEach((o) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.setAttribute("aria-pressed", look[it.key] === o.id ? "true" : "false");
+        if (o.color !== undefined) {
+          b.className = "sw" + (o.color ? "" : " none");
+          if (o.color) b.style.background = o.color;
+          b.title = lbl(o); b.setAttribute("aria-label", lbl(o));
+        } else { b.className = "chip"; b.textContent = lbl(o); }
+        b.addEventListener("click", () => pick(it.key, o.id));
+        ctl.appendChild(b);
+      });
+    });
+    body.scrollTop = keep;
+  }
+
+  function open(on) {
+    panel.hidden = !on;
+    document.documentElement.classList.toggle("customizing", on);
+    btn.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) { renderTabs(); renderBody(); }
+  }
+  btn.addEventListener("click", () => open(panel.hidden));
+  $("custom-close").addEventListener("click", () => open(false));
+  $("custom-done").addEventListener("click", () => open(false));
+  $("custom-reset").addEventListener("click", () => { scene.resetLook(); renderBody(); });
+  $("custom-random").addEventListener("click", () => { scene.randomLook(); renderBody(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) open(false); });
+}
+
 // ── Озвучка + синхронізація рота ──────────────────────────────
 let audioCtx = null;
 function ensureAudio() {
@@ -423,6 +502,7 @@ function init() {
   renderAccount();
   initAccountButtons();
   initGoogle();
+  if (window.AvatarScene) initCustomizer(); else document.addEventListener("avatar-ready", initCustomizer);
   loadAccount();
 
   const mute = $("mute");
