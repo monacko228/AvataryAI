@@ -397,49 +397,120 @@ function cleanForSpeech(text) {
   return text.replace(/```[\s\S]*?```/g, " ").replace(/[*_#`>~|]/g, "").replace(/\s+/g, " ").trim();
 }
 
-async function playTTS(text) {
-  const speech = cleanForSpeech(text);
-  if (muted || !speech) { setState("idle"); return; }
-  let url = null, raf = 0;
-  const finish = () => {
-    cancelAnimationFrame(raf);
-    if (window.AvatarScene) window.AvatarScene.setMouth(0);
-    if (url) URL.revokeObjectURL(url);
-    setState("idle");
+// Озвучка частинами: перший шматок короткий, щоб звук стартував швидко,
+// решта синтезується, поки грає попередня. Так довга відповідь не змушує чекати.
+const SPEECH_FIRST = 140, SPEECH_REST = 260, SPEECH_MAX_CHARS = 1800;
+
+function splitSpeech(text) {
+  const parts = [];
+  const sentences = text.match(/[^.!?…]+[.!?…]*\s*/g) || [text];
+  const pushLong = (str, max) => {   // дуже довге речення ріжемо по комах чи пробілах
+    let rest = str.trim();
+    while (rest.length > max) {
+      let cut = Math.max(rest.lastIndexOf(", ", max), rest.lastIndexOf("; ", max), rest.lastIndexOf(": ", max));
+      if (cut < max * 0.4) cut = rest.lastIndexOf(" ", max);
+      if (cut < 1) cut = max;
+      parts.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    return rest;
   };
+  let cur = "";
+  for (const sen of sentences) {
+    const max = parts.length ? SPEECH_REST : SPEECH_FIRST;
+    if (cur && (cur + sen).length > max) { parts.push(cur.trim()); cur = ""; }
+    const lim = parts.length ? SPEECH_REST : SPEECH_FIRST;
+    cur += sen.length > lim ? pushLong(cur + sen, lim) : sen;
+    if (sen.length > lim) cur = cur.trim() ? cur : "";
+  }
+  if (cur.trim()) parts.push(cur.trim());
+  const out = []; let total = 0;
+  for (const c of parts) { if (c && total + c.length <= SPEECH_MAX_CHARS) { out.push(c); total += c.length; } else if (c && !out.length) { out.push(c.slice(0, SPEECH_MAX_CHARS)); break; } else break; }
+  return out;
+}
+
+let player = null, analyser = null, meterBuf = null, meterRaf = 0, speakId = 0, curDone = null;
+
+function ensurePlayer() {
+  if (player) return player;
+  player = new Audio();
   try {
-    const r = await authed("/tts", { text: speech });
-    if (!r.ok) throw new Error("tts " + r.status);
-    url = URL.createObjectURL(await r.blob());
-    const audio = new Audio(url);
+    const ctx = ensureAudio();
+    if (ctx) {
+      const src = ctx.createMediaElementSource(player);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      src.connect(analyser); analyser.connect(ctx.destination);
+      meterBuf = new Uint8Array(analyser.fftSize);
+    }
+  } catch (e) { analyser = null; }
+  return player;
+}
 
-    let analyser = null, buf = null;
-    try {
-      const ctx = ensureAudio();
-      if (ctx) {
-        const src = ctx.createMediaElementSource(audio);
-        analyser = ctx.createAnalyser();
-        analyser.fftSize = 512;
-        src.connect(analyser);
-        analyser.connect(ctx.destination);
-        buf = new Uint8Array(analyser.fftSize);
-      }
-    } catch (e) { analyser = null; }
+function meterTick() {
+  if (!analyser) return;
+  analyser.getByteTimeDomainData(meterBuf);
+  let sum = 0;
+  for (let i = 0; i < meterBuf.length; i++) { const v = (meterBuf[i] - 128) / 128; sum += v * v; }
+  const rms = Math.sqrt(sum / meterBuf.length);
+  if (window.AvatarScene) window.AvatarScene.setMouth(clamp((rms - 0.015) * 7, 0, 1));
+  meterRaf = requestAnimationFrame(meterTick);
+}
 
-    const tick = () => {
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
-      const rms = Math.sqrt(sum / buf.length);
-      if (window.AvatarScene) window.AvatarScene.setMouth(clamp((rms - 0.015) * 7, 0, 1));
-      raf = requestAnimationFrame(tick);
-    };
-    audio.onplaying = () => { setState("speaking"); if (analyser) tick(); };
-    audio.onended = finish;
-    audio.onerror = finish;
-    await audio.play();
-  } catch (e) {
-    finish();
+function stopSpeech() {   // для кнопки «без звуку»
+  speakId++;
+  if (player) { try { player.pause(); } catch (e) {} }
+  if (curDone) curDone();   // розблоковуємо цикл відтворення
+}
+
+async function fetchSpeechUrl(chunk) {
+  const r = await authed("/tts", { text: chunk });
+  if (!r.ok) throw new Error("tts " + r.status);
+  return URL.createObjectURL(await r.blob());
+}
+
+function playUrl(audio, url, myId, onStart) {
+  return new Promise((resolve) => {
+    const done = () => { audio.onplaying = audio.onended = audio.onerror = null; if (curDone === done) curDone = null; URL.revokeObjectURL(url); resolve(); };
+    curDone = done;
+    audio.onplaying = () => { if (myId !== speakId) return; onStart(); };
+    audio.onended = done;
+    audio.onerror = done;
+    audio.src = url;
+    audio.play().catch(done);
+  });
+}
+
+/** onStart викликається, коли звук справді пішов (або одразу, якщо озвучки не буде). */
+async function playTTS(text, onStart = () => {}) {
+  const speech = cleanForSpeech(text);
+  const chunks = (muted || !speech) ? [] : splitSpeech(speech);
+  if (!chunks.length) { onStart(); setState("idle"); return; }
+  const myId = ++speakId;
+  let started = false;
+  const begin = () => { if (started) return; started = true; setState("speaking"); onStart(); cancelAnimationFrame(meterRaf); meterTick(); };
+  const jobs = new Array(chunks.length);
+  let next = 0;
+  const kick = () => {            // не більше двох запитів одночасно
+    if (next >= chunks.length) return;
+    const i = next++;
+    jobs[i] = fetchSpeechUrl(chunks[i]);
+    jobs[i].then(kick, kick);
+  };
+  kick(); kick();
+  try {
+    const audio = ensurePlayer();
+    for (let i = 0; i < chunks.length; i++) {
+      const url = await jobs[i];
+      if (myId !== speakId) { URL.revokeObjectURL(url); break; }
+      await playUrl(audio, url, myId, begin);
+    }
+  } catch (e) { /* озвучка не вдалась: текст усе одно буде показано */ }
+  finally {
+    cancelAnimationFrame(meterRaf);
+    if (window.AvatarScene) window.AvatarScene.setMouth(0);
+    jobs.forEach((j) => j && j.then((u) => { try { URL.revokeObjectURL(u); } catch (e) {} }, () => {}));
+    setState("idle");
   }
 }
 
@@ -467,8 +538,11 @@ async function sendMessage(text) {
       userLimit = data.limit;
       setHint(TXT.hintUser.replace("{used}", data.used).replace("{limit}", data.limit));
     }
-    addMessage("ai", reply.replace(/\*\*(.*?)\*\*/g, "$1"));
-    await playTTS(reply);          // лишаємось у «думає» до початку звуку
+    // Текст і звук стартують разом: поки готується перший шматок озвучки, аватар «думає», а відповідь ще не показана
+    let shown = false;
+    const show = () => { if (!shown) { shown = true; addMessage("ai", reply.replace(/\*\*(.*?)\*\*/g, "$1")); } };
+    await playTTS(reply, show);
+    show();                        // на випадок помилки озвучки
   } catch (e) {
     addMessage("err", TXT.neterr);
     setState("offline");
@@ -509,6 +583,7 @@ function init() {
   mute.setAttribute("aria-pressed", muted ? "true" : "false");
   mute.addEventListener("click", () => {
     muted = !muted;
+    if (muted) stopSpeech();
     mute.setAttribute("aria-pressed", muted ? "true" : "false");
     try { localStorage.setItem("avataryai_muted", muted ? "1" : "0"); } catch (e) {}
   });
