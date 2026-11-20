@@ -831,7 +831,9 @@ export async function createAvatarScene(container, opts = {}) {
   // ── Цикл ──
   const clockT = new THREE.Clock();
   const ndc = new V3();
+  let paused = false, raf = 0;
   function frame() {
+    if (paused) { raf = 0; return; }
     const dt = Math.min(clockT.getDelta(), 0.05);
     S.t += dt;
     S.lx = damp(S.lx, S.mx, 4, dt); S.ly = damp(S.ly, S.my, 4, dt);
@@ -859,9 +861,9 @@ export async function createAvatarScene(container, opts = {}) {
       bubbleEl.style.transform = `translate(${(ndc.x * 0.5 + 0.5) * w}px, ${(-ndc.y * 0.5 + 0.5) * h}px) translate(-50%, -100%)`;
       bubbleEl.classList.toggle('show', S.state === 'thinking' && S.think > 0.35);
     }
-    requestAnimationFrame(frame);
+    raf = paused ? 0 : requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+  raf = requestAnimationFrame(frame);
 
   // ── Вигляд (кастомізація) ──
   let look = loadLook();
@@ -926,6 +928,11 @@ export async function createAvatarScene(container, opts = {}) {
     /** гучність 0..1 з аудіо — керує відкриттям рота */
     setMouth(v) { S.mouthTarget = clamp(v, 0, 1); S.mouthSetAt = S.t; },
     get state() { return S.state; },
+    /** зупиняє/відновлює малювання (режим «Без 3D»): GPU не навантажується */
+    setPaused(v) {
+      v = !!v; if (v === paused) return; paused = v;
+      if (!paused && !raf) { clockT.getDelta(); resize(); raf = requestAnimationFrame(frame); }
+    },
     /** каталог варіантів для інтерфейсу кастомізації */
     catalog: CATALOG,
     defaults: { ...DEFAULT_LOOK },

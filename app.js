@@ -28,6 +28,7 @@ const TXT = {
     deleted: "Акаунт і історію видалено.",
     customize: "Кастомізація", cRandom: "Випадково", cReset: "Скинути", cDone: "Готово",
     gDecor: "Декор", gDesk: "На столі", gExtra: "Додатково",
+    modeOff: "Прибрати 3D", modeOn: "Повернути 3D", research: "Дослідження",
   },
   en: {
     back: "← to site", loading: "Loading the room…", placeholder: "Say something…", mute: "Voice",
@@ -52,6 +53,7 @@ const TXT = {
     deleted: "Account and history deleted.",
     customize: "Customize", cRandom: "Random", cReset: "Reset", cDone: "Done",
     gDecor: "Decor", gDesk: "On the desk", gExtra: "Extras",
+    modeOff: "Remove 3D", modeOn: "Bring back 3D", research: "Research",
   },
 }[LANG];
 
@@ -72,6 +74,11 @@ try { userToken = localStorage.getItem("avataryai_user_token"); userName = local
 let muted = false;
 try { muted = localStorage.getItem("avataryai_muted") === "1"; } catch (e) {}
 
+// Режим: "avatar" (3D + голос) або "text" (звичайний чат). ?mode=text|avatar задає режим при вході (для рівномірного розподілу порядку в дослідженні)
+let mode = "avatar";
+try { if (localStorage.getItem("avataryai_mode") === "text") mode = "text"; } catch (e) {}
+try { const qm = new URLSearchParams(location.search).get("mode"); if (qm === "text" || qm === "avatar") mode = qm; } catch (e) {}
+
 let busy = false;
 let uiState = "connecting";
 
@@ -84,7 +91,20 @@ function setState(s) {
   if (label) label.textContent = TXT[s] || s;
   if (window.AvatarScene) window.AvatarScene.setState(s === "thinking" || s === "speaking" ? s : "idle");
 }
-document.addEventListener("avatar-ready", () => setState(uiState));
+document.addEventListener("avatar-ready", () => { setState(uiState); if (mode === "text" && window.AvatarScene) window.AvatarScene.setPaused(true); });
+
+function applyMode() {
+  const text = mode === "text";
+  document.documentElement.classList.toggle("text-mode", text);
+  if (text) {
+    stopSpeech();
+    if (document.documentElement.classList.contains("customizing")) { const d = $("custom-done"); if (d) d.click(); }
+  }
+  if (window.AvatarScene && window.AvatarScene.setPaused) window.AvatarScene.setPaused(text);
+  const b = $("mode-btn");
+  if (b) { b.setAttribute("aria-pressed", text ? "true" : "false"); $("mode-label").textContent = text ? TXT.modeOn : TXT.modeOff; }
+  try { localStorage.setItem("avataryai_mode", mode); } catch (e) {}
+}
 
 function addMessage(role, text) {
   const log = $("log");
@@ -484,7 +504,7 @@ function playUrl(audio, url, myId, onStart) {
 /** onStart викликається, коли звук справді пішов (або одразу, якщо озвучки не буде). */
 async function playTTS(text, onStart = () => {}) {
   const speech = cleanForSpeech(text);
-  const chunks = (muted || !speech) ? [] : splitSpeech(speech);
+  const chunks = (muted || mode === "text" || !speech) ? [] : splitSpeech(speech);
   if (!chunks.length) { onStart(); setState("idle"); return; }
   const myId = ++speakId;
   let started = false;
@@ -517,6 +537,7 @@ async function playTTS(text, onStart = () => {}) {
 // ── Чат ───────────────────────────────────────────────────────
 async function sendMessage(text) {
   setState("thinking");
+  const t0 = performance.now(), sentMode = mode, sentVoice = mode === "avatar" && !muted;
   try {
     const asUser = !!userToken;
     const r = asUser
@@ -529,6 +550,7 @@ async function sendMessage(text) {
     if (!r.ok) throw new Error("chat " + r.status);
     const data = await r.json();
     const reply = data.reply || "…";
+    const tReply = Math.round(performance.now() - t0);
     if (asUser && r.ok && data.chat_id) {
       const isNew = currentChatId !== data.chat_id;
       currentChatId = data.chat_id; rememberChat();
@@ -539,10 +561,11 @@ async function sendMessage(text) {
       setHint(TXT.hintUser.replace("{used}", data.used).replace("{limit}", data.limit));
     }
     // Текст і звук стартують разом: поки готується перший шматок озвучки, аватар «думає», а відповідь ще не показана
-    let shown = false;
-    const show = () => { if (!shown) { shown = true; addMessage("ai", reply.replace(/\*\*(.*?)\*\*/g, "$1")); } };
+    let shown = false, tShown = 0;
+    const show = () => { if (!shown) { shown = true; tShown = Math.round(performance.now() - t0); addMessage("ai", reply.replace(/\*\*(.*?)\*\*/g, "$1")); } };
     await playTTS(reply, show);
     show();                        // на випадок помилки озвучки
+    if (window.Research) window.Research.onMessage({ mode: sentMode, voice: sentVoice, t_reply: tReply, t_shown: tShown, chars: reply.length });
   } catch (e) {
     addMessage("err", TXT.neterr);
     setState("offline");
@@ -589,6 +612,14 @@ function init() {
   });
 
   $("form").addEventListener("submit", submit);
+
+  applyMode();
+  $("mode-btn").addEventListener("click", () => {
+    mode = mode === "text" ? "avatar" : "text";
+    applyMode();
+    if (window.Research) window.Research.onModeChange(mode);
+  });
+  if (window.Research) window.Research.init({ getMode: () => mode });
 
   if (document.documentElement.classList.contains("scene-failed")) $("loader-text").textContent = TXT.nowebgl;
   new MutationObserver(() => {
