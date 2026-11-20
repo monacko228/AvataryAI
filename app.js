@@ -77,6 +77,11 @@ try { muted = localStorage.getItem("avataryai_muted") === "1"; } catch (e) {}
 // Режим: "avatar" (3D + голос) або "text" (звичайний чат). ?mode=text|avatar задає режим при вході (для рівномірного розподілу порядку в дослідженні)
 let mode = "avatar";
 try { if (localStorage.getItem("avataryai_mode") === "text") mode = "text"; } catch (e) {}
+try {
+  const mm = location.pathname.match(/man=([\w-]{1,20})/) || location.search.match(/[?&]man=([\w-]{1,20})/);
+  if (mm && /^(text|t)$/i.test(mm[1])) mode = "text";      // /man=text — почати з текстового режиму
+  if (mm && /^(avatar|a)$/i.test(mm[1])) mode = "avatar";
+} catch (e) {}
 try { const qm = new URLSearchParams(location.search).get("mode"); if (qm === "text" || qm === "avatar") mode = qm; } catch (e) {}
 
 let busy = false;

@@ -2,6 +2,17 @@
 // Лише за згодою. Зберігається: випадковий pid, режим (аватар/текст), час відповіді, довжина відповіді, тип пристрою, відповіді анкети.
 // НЕ зберігається: тексти повідомлень, IP, ім'я, id акаунта.
 (function () {
+  // Дослідження вмикається лише за посиланням avataryai.pp.ua/man=<код> (або ?man=<код>); ?man=off вимикає
+  let code = "";
+  try {
+    const m = location.pathname.match(/man=([\w-]{1,20})/) || location.search.match(/[?&]man=([\w-]{1,20})/);
+    if (m) { if (m[1] === "off") localStorage.removeItem("avataryai_man"); else localStorage.setItem("avataryai_man", m[1]); }
+    code = localStorage.getItem("avataryai_man") || "";
+  } catch (e) {}
+  if (!code) {
+    window.Research = { init() { const l = document.getElementById("research-link"); if (l) { l.hidden = true; const n = l.nextSibling; if (n && n.nodeType === 3) n.textContent = ""; } }, onMessage() {}, onModeChange() {} };
+    return;
+  }
   const UK = LANG === "uk";
   const T = UK ? {
     cTitle: "Дослідження (шкільний проєкт МАН)",
