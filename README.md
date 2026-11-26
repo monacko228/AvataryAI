@@ -21,7 +21,7 @@ An innovative, privacy-focused browser AI assistant featuring a live interactive
 
 ## 🛠️ Tech Stack
 
-* **Frontend / UI:** HTML5, CSS3, JavaScript, Three.js, Three.js-based 3D rendering
+* **Frontend / UI:** HTML5, CSS3, JavaScript, Three.js
 * **Backend:** Python, FastAPI
 * **Deployment & Hosting:** GitHub
 
