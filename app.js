@@ -107,8 +107,11 @@ function setState(s) {
 }
 document.addEventListener("avatar-ready", () => { setState(uiState); if (mode === "text" && window.AvatarScene) window.AvatarScene.setPaused(true); });
 
+let modeApplied = false;
 function applyMode() {
   const text = mode === "text";
+  if (modeApplied) { const h = document.documentElement; h.classList.remove("mode-swap"); void h.offsetWidth; h.classList.add("mode-swap"); setTimeout(() => h.classList.remove("mode-swap"), 700); }
+  modeApplied = true;
   document.documentElement.classList.toggle("text-mode", text);
   if (text) {
     stopSpeech();
@@ -120,6 +123,7 @@ function applyMode() {
   try { localStorage.setItem("avataryai_mode", mode); } catch (e) {}
 }
 
+function stagger(root) { if (root) Array.from(root.children).forEach((c, i) => c.style.animationDelay = Math.min(i, 12) * 30 + "ms"); }
 function addMessage(role, text) {
   const log = $("log");
   const div = document.createElement("div");
@@ -359,7 +363,7 @@ function initCustomizer() {
       const b = document.createElement("button");
       b.type = "button"; b.setAttribute("role", "tab"); b.setAttribute("aria-selected", g.id === tab ? "true" : "false");
       b.textContent = g.title[LANG] || g.title.uk;
-      b.addEventListener("click", () => { tab = g.id; renderTabs(); renderBody(); $("custom-body").scrollTop = 0; });
+      b.addEventListener("click", () => { tab = g.id; renderTabs(); renderBody(); const cb = $("custom-body"); cb.scrollTop = 0; stagger(cb); cb.classList.remove("tab-in"); void cb.offsetWidth; cb.classList.add("tab-in"); });
       box.appendChild(b);
     });
   }
