@@ -799,7 +799,22 @@ export async function createAvatarScene(container, opts = {}) {
   // ── Камера: нерухома, кімната заповнює весь екран; персонаж по центру вільної зони ──
   const target = new V3(CX, 10.2, Z_CHAR + 3);
   const tanV = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
-  function resize() {
+  // Вільна зона (екран мінус панелі) змінюється плавно: ціль G, поточне значення V наближається до неї в кадрі
+  const G = { W: 1, H: 1, cx: 0.5, fh: 1, fw: 1 }, V = { W: 1, H: 1, cx: 0.5, fh: 1, fw: 1 };
+  let firstLayout = true;
+  function applyView() {
+    const { W, H, cx: freeCx, fh: freeH, fw: freeW } = V;
+    const dist = Math.max(HALF_H / (tanV * (freeH / H)), HALF_W / (tanV * (freeW / H)));
+    camera.aspect = W / H;
+    camera.position.set(CX, 12.8, Z_CHAR - dist);
+    camera.lookAt(target);
+    camera.setViewOffset(W, H, W / 2 - freeCx, (H - freeH) / 2, W, H);
+    // ширина оболонки: бічні стіни трохи заходять у кадр, а за ними коробка продовжується
+    const worldPerPx = (2 * (dist + (Z_CHAR - Z_BACK) * -1) * tanV) / H;
+    const halfW = Math.max(12, (freeW / 2) * worldPerPx * 0.92);
+    layoutShell(halfW, camera.position.z - 3);
+  }
+  function resize(snap) {
     const W = container.clientWidth || 1, H = container.clientHeight || 1;
     renderer.setSize(W, H, false);
     renderer.domElement.style.width = W + 'px'; renderer.domElement.style.height = H + 'px';
@@ -813,20 +828,24 @@ export async function createAvatarScene(container, opts = {}) {
       else if (r.right - c.left < W * 0.55) x0 = Math.max(x0, r.right - c.left + 16);
       else if (r.left - c.left > W * 0.4) x1 = Math.min(x1, r.left - c.left - 16);
     }
-    const freeW = Math.max(W * 0.3, x1 - x0), freeCx = x0 + (x1 - x0) / 2;
-    const dist = Math.max(HALF_H / (tanV * (freeH / H)), HALF_W / (tanV * (freeW / H)));
-    camera.aspect = W / H;
-    camera.position.set(CX, 12.8, Z_CHAR - dist);
-    camera.lookAt(target);
-    camera.setViewOffset(W, H, W / 2 - freeCx, (H - freeH) / 2, W, H);
-    // ширина оболонки: бічні стіни трохи заходять у кадр, а за ними коробка продовжується
-    const worldPerPx = (2 * (dist + (Z_CHAR - Z_BACK) * -1) * tanV) / H;
-    const halfW = Math.max(12, (freeW / 2) * worldPerPx * 0.92);
-    layoutShell(halfW, camera.position.z - 3);
+    const sizeChanged = W !== G.W || H !== G.H;
+    G.W = W; G.H = H; G.fw = Math.max(W * 0.3, x1 - x0); G.cx = x0 + (x1 - x0) / 2; G.fh = freeH;
+    if (snap === true || firstLayout || sizeChanged || reducedMotion) { Object.assign(V, G); firstLayout = false; applyView(); }
+    // інакше (відкрили/закрили панель) зсув виконає frame() плавно
   }
-  new ResizeObserver(resize).observe(container);
-  avoidEls.forEach((el) => new ResizeObserver(resize).observe(el));
-  resize();
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function stepView(dt) {
+    let moving = false;
+    for (const k of ['cx', 'fh', 'fw']) {
+      const d = G[k] - V[k];
+      if (Math.abs(d) < 0.4) { V[k] = G[k]; continue; }
+      V[k] += d * (1 - Math.exp(-6 * dt)); moving = true;
+    }
+    if (moving || V.cx !== G.cx) applyView();
+  }
+  new ResizeObserver(() => resize()).observe(container);
+  avoidEls.forEach((el) => new ResizeObserver(() => resize()).observe(el));
+  resize(true);
 
   // ── Цикл ──
   const clockT = new THREE.Clock();
@@ -835,6 +854,7 @@ export async function createAvatarScene(container, opts = {}) {
   function frame() {
     if (paused) { raf = 0; return; }
     const dt = Math.min(clockT.getDelta(), 0.05);
+    stepView(dt);
     S.t += dt;
     S.lx = damp(S.lx, S.mx, 4, dt); S.ly = damp(S.ly, S.my, 4, dt);
     S.think = damp(S.think, S.state === 'thinking' ? 1 : 0, 5.5, dt);
@@ -931,7 +951,7 @@ export async function createAvatarScene(container, opts = {}) {
     /** зупиняє/відновлює малювання (режим «Без 3D»): GPU не навантажується */
     setPaused(v) {
       v = !!v; if (v === paused) return; paused = v;
-      if (!paused && !raf) { clockT.getDelta(); resize(); raf = requestAnimationFrame(frame); }
+      if (!paused && !raf) { clockT.getDelta(); resize(true); raf = requestAnimationFrame(frame); }
     },
     /** каталог варіантів для інтерфейсу кастомізації */
     catalog: CATALOG,
