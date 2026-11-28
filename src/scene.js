@@ -559,9 +559,10 @@ export async function createAvatarScene(container, opts = {}) {
     h.position.set(0, 0, sign * (half + 0.3)); h.castShadow = true; f.mesh.add(h);
   }
   // Кросівки: ноги йдуть під підлогу, тож взуття ставимо на рівні підлоги
+  const shoeGs = [];
   for (const s of ['L', 'R']) {
     const sh = P['shin' + s];
-    const shoe = new THREE.Group();
+    const shoe = new THREE.Group(); shoeGs.push(shoe);
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.66, 2.55), mats.shoe);
     const sole = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.18, 2.6), mats.sole); sole.position.y = -0.3;
     const lace = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.8), mats.sole); lace.position.set(0, 0.34, -0.1);
@@ -942,6 +943,78 @@ export async function createAvatarScene(container, opts = {}) {
   // старт: текстури не перемальовуємо, якщо вибрано стандартні, щоб початковий вигляд лишався як був
   applyKeys(Object.keys(DEFAULT_LOOK).filter((k) => !TEXTURE_KEYS.has(k) || look[k] !== DEFAULT_LOOK[k]));
 
+
+  // ── Мініатюри для плиток кастомізації: окремий малий рендерер знімає лише потрібний предмет ──
+  const THUMB_PX = 176;
+  const HEAD_CTX = ['skin', 'hairColor', 'hairStyle'];
+  const ownBox = (mesh, pad = 0) => { mesh.updateWorldMatrix(true, false); const b = mesh.geometry.boundingBox || (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox); return b.clone().applyMatrix4(mesh.matrixWorld).expandByScalar(pad); };
+  const SPEC = {
+    painting: { t: () => [painting] }, clock: { t: () => [clock] }, shelf: { t: () => [shelfG] },
+    plant: { t: () => [floorPlant] }, garland: { t: () => [garlandG] },
+    desk: { t: () => [byId.Cube004] }, chair: { t: () => [byId.Cube019] },
+    lamp: { t: () => [lamp] }, mug: { t: () => [mug] }, cactus: { t: () => [byId.Quadsphere002] },
+    books: { t: () => [booksG] }, duck: { t: () => [duckG] }, photo: { t: () => [photoG] },
+    shoes: { t: () => shoeGs },
+    outfit: { t: () => [character], box: () => ownBox(torso.mesh, 1.0).union(ownBox(head.mesh, 0.4)), sig: ['top', 'skin'], ctx: { scarf: false, headwear: 'none' } },
+    scarf: { t: () => [character], box: () => new THREE.Box3().setFromObject(scarfG).union(ownBox(head.mesh, 0.2)).expandByScalar(0.9), sig: ['accent', 'outfit'], ctx: { top: 'white', headwear: 'none' } },
+    hairStyle: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: HEAD_CTX, ctx: { headwear: 'none', headphones: false, glasses: 'none' } },
+    headwear: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headphones: false, glasses: 'none' } },
+    glasses: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headwear: 'none', headphones: false } },
+    headphones: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headwear: 'none', glasses: 'none' } },
+  };
+  const thumbCache = new Map();
+  let tr = null, trCam = null;
+  const trDir = new V3(-0.34, 0.3, -1).normalize();
+  function shoot(spec) {
+    if (!tr) {
+      tr = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      tr.setPixelRatio(1); tr.setSize(THUMB_PX, THUMB_PX, false);
+      tr.outputColorSpace = THREE.SRGBColorSpace; tr.toneMapping = THREE.ACESFilmicToneMapping; tr.toneMappingExposure = 1.08;
+      tr.setClearColor(0x000000, 0);
+      trCam = new THREE.PerspectiveCamera(26, 1, 0.1, 500);
+    }
+    scene.updateMatrixWorld(true);
+    const targets = spec.t().filter(Boolean);
+    const keep = new Set(); targets.forEach((t) => t.traverse((o) => keep.add(o)));
+    const saved = [];
+    scene.traverse((o) => { if ((o.isMesh || o.isSprite || o.isLine || o.isPoints) && !keep.has(o)) { saved.push([o, o.visible]); o.visible = false; } });
+    const hiddenMats = [];
+    targets.forEach((t) => { for (let p = t; p; p = p.parent) {
+      saved.push([p, p.visible]); p.visible = true;
+      // предок-меш (наприклад гомілка для кросівка) має лишитись «видимим» для дітей, але сам не малюється
+      if (p !== t && p.isMesh && !keep.has(p)) (Array.isArray(p.material) ? p.material : [p.material]).forEach((m) => { hiddenMats.push([m, m.visible]); m.visible = false; });
+    } });
+    const bg = scene.background, fog = scene.fog; scene.background = null; scene.fog = null;
+    let box;
+    if (spec.box) box = spec.box();
+    else { box = new THREE.Box3(); targets.forEach((t) => box.union(new THREE.Box3().setFromObject(t))); }
+    const c = box.getCenter(new V3()), r = box.getSize(new V3()).length() / 2;
+    const dist = (r * 1.0) / Math.sin(THREE.MathUtils.degToRad(26 / 2));
+    trCam.position.copy(c).addScaledVector(trDir, dist); trCam.lookAt(c); trCam.updateProjectionMatrix();
+    tr.render(scene, trCam);
+    const url = tr.domElement.toDataURL('image/png');
+    scene.background = bg; scene.fog = fog;
+    for (let i = saved.length - 1; i >= 0; i--) saved[i][0].visible = saved[i][1];
+    for (let i = hiddenMats.length - 1; i >= 0; i--) hiddenMats[i][0].visible = hiddenMats[i][1];
+    return url;
+  }
+  const thumbSig = (key, id) => { const sp = SPEC[key]; return key + ':' + id + ':' + (sp.sig || []).map((k) => look[k]).join(','); };
+  const thumbCached = (key, id) => (SPEC[key] ? thumbCache.get(thumbSig(key, id)) : undefined);
+  function thumb(key, id) {
+    const sp = SPEC[key]; if (!sp) return null;
+    const toggle = ITEMS[key].type === 'toggle';
+    if (!toggle && id === 'none') return null;
+    const sig = thumbSig(key, id); if (thumbCache.has(sig)) return thumbCache.get(sig);
+    const patch = { ...(sp.ctx || {}), [key]: toggle ? true : id };
+    const keys = Object.keys(patch), prev = {};
+    keys.forEach((k) => { prev[k] = look[k]; look[k] = patch[k]; });
+    let url = null;
+    try { applyKeys(keys); url = shoot(sp); }
+    catch (e) { console.warn('thumb failed', key, id, e); }
+    finally { keys.forEach((k) => { look[k] = prev[k]; }); applyKeys(keys); }
+    thumbCache.set(sig, url); return url;
+  }
+
   const api = {
     /** 'idle' | 'thinking' | 'speaking' */
     setState(s) { S.state = s; },
@@ -955,6 +1028,8 @@ export async function createAvatarScene(container, opts = {}) {
     },
     /** каталог варіантів для інтерфейсу кастомізації */
     catalog: CATALOG,
+    thumbKeys: Object.keys(SPEC),
+    thumb, thumbCached,
     defaults: { ...DEFAULT_LOOK },
     getLook() { return { ...look }; },
     /** змінює вигляд: setLook({ wall: 'mint', glasses: 'sun' }) */

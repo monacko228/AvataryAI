@@ -347,6 +347,21 @@ function initAccountButtons() {
 }
 
 // ── Кастомізація кімнати й персонажа ──────────────────────────
+// Мініатюри плиток знімаються по одній, щоб панель не підвисала
+const thumbQueue = [];
+let thumbBusy = false;
+function queueThumb(btn, key, id) { thumbQueue.push({ btn, key, id }); if (!thumbBusy) { thumbBusy = true; setTimeout(runThumbQueue, 30); } }
+function runThumbQueue() {
+  const job = thumbQueue.shift();
+  if (!job) { thumbBusy = false; return; }
+  if (job.btn.isConnected && window.AvatarScene) {
+    const url = window.AvatarScene.thumb(job.key, job.id);
+    job.btn.classList.remove("loading");
+    if (url) { const im = new Image(); im.alt = ""; im.src = url; job.btn.appendChild(im); }
+  }
+  setTimeout(runThumbQueue, 8);
+}
+
 function initCustomizer() {
   const scene = window.AvatarScene;
   const panel = $("custom"), btn = $("custom-btn");
@@ -380,10 +395,27 @@ function initCustomizer() {
       const c = document.createElement("div"); c.className = "opt-ctl";
       o.append(l, c); body.appendChild(o); return c;
     };
+    const tiles = new Set(scene.thumbKeys || []);
+    const tileBtn = (key, optId, on, label, onClick) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "tile"; b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.title = label; b.setAttribute("aria-label", label);
+      const url = optId === "none" ? null : scene.thumbCached(key, optId);
+      if (optId === "none") b.classList.add("none");
+      else if (url) { const im = new Image(); im.alt = ""; im.src = url; b.appendChild(im); }
+      else { b.classList.add("loading"); queueThumb(b, key, optId); }
+      b.addEventListener("click", onClick);
+      return b;
+    };
     let toggles = null;
     g.items.forEach((it) => {
       if (it.type === "toggle") {
         if (!toggles) toggles = block(GROUP_HEAD[g.id] || TXT.gExtra);
+        if (tiles.has(it.key)) {
+          toggles.classList.add("tiles");
+          toggles.appendChild(tileBtn(it.key, true, look[it.key], lbl(it), () => pick(it.key, !look[it.key])));
+          return;
+        }
         const b = document.createElement("button");
         b.type = "button"; b.className = "chip"; b.textContent = lbl(it);
         b.setAttribute("aria-pressed", look[it.key] ? "true" : "false");
@@ -392,7 +424,10 @@ function initCustomizer() {
         return;
       }
       const ctl = block(lbl(it));
+      const asTiles = tiles.has(it.key);
+      if (asTiles) ctl.classList.add("tiles");
       it.options.forEach((o) => {
+        if (asTiles) { ctl.appendChild(tileBtn(it.key, o.id, look[it.key] === o.id, lbl(o), () => pick(it.key, o.id))); return; }
         const b = document.createElement("button");
         b.type = "button"; b.setAttribute("aria-pressed", look[it.key] === o.id ? "true" : "false");
         if (o.color !== undefined) {
