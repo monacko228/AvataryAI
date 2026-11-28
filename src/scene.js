@@ -259,7 +259,6 @@ const choice = (key, uk, en, options) => ({ key, type: 'choice', label: L(uk, en
 
 export const CATALOG = [
   { id: 'room', title: L('Кімната', 'Room'), items: [
-    choice('wall', 'Шпалери', 'Wallpaper', swatches(WALLS, (w) => w.hex)),
     choice('floor', 'Підлога', 'Floor', swatches(FLOORS, (f) => f.hex)),
     choice('rug', 'Килим', 'Rug', [...swatches(RUGS, (r) => r[2]), { id: 'none', label: L('Без килима', 'No rug'), color: null }]),
     choice('painting', 'Картина', 'Painting', chips([['sunset', 'Захід', 'Sunset'], ['space', 'Космос', 'Space'], ['waves', 'Хвилі', 'Waves'], ['none', 'Немає', 'None']])),
@@ -269,6 +268,7 @@ export const CATALOG = [
   { id: 'furniture', title: L('Меблі', 'Furniture'), items: [
     choice('desk', 'Стіл', 'Desk', swatches(DESKS)),
     choice('chair', 'Стілець', 'Chair', swatches(CHAIRS)),
+    choice('wall', 'Шпалери', 'Wallpaper', swatches(WALLS, (w) => w.hex)),
     toggle('lamp', 'Лампа', 'Lamp'), toggle('mug', 'Кружка', 'Mug'), toggle('cactus', 'Кактус', 'Cactus'),
     toggle('books', 'Стопка книжок', 'Book stack'), toggle('duck', 'Гумова качка', 'Rubber duck'), toggle('photo', 'Фоторамка', 'Photo frame'),
   ] },
@@ -955,6 +955,7 @@ export async function createAvatarScene(container, opts = {}) {
     lamp: { t: () => [lamp] }, mug: { t: () => [mug] }, cactus: { t: () => [byId.Quadsphere002] },
     books: { t: () => [booksG] }, duck: { t: () => [duckG] }, photo: { t: () => [photoG] },
     shoes: { t: () => shoeGs },
+    wall: { custom: true },
     outfit: { t: () => [character], box: () => ownBox(torso.mesh, 1.0).union(ownBox(head.mesh, 0.4)), sig: ['top', 'skin'], ctx: { scarf: false, headwear: 'none' } },
     scarf: { t: () => [character], box: () => new THREE.Box3().setFromObject(scarfG).union(ownBox(head.mesh, 0.2)).expandByScalar(0.9), sig: ['accent', 'outfit'], ctx: { top: 'white', headwear: 'none' } },
     hairStyle: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: HEAD_CTX, ctx: { headwear: 'none', headphones: false, glasses: 'none' } },
@@ -962,6 +963,17 @@ export async function createAvatarScene(container, opts = {}) {
     glasses: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headwear: 'none', headphones: false } },
     headphones: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headwear: 'none', glasses: 'none' } },
   };
+  // Плитка шпалер: не 3D, а фрагмент самого малюнка шпалер
+  function wallThumb(id) {
+    const d = WALLS[id]; if (!d) return null;
+    const src = wallTexBase.image, W = src.width, H = src.height;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const keepSeed = seed; seed = 11; drawWall(d.hex || wallHex, d.kind)(cv.getContext('2d'), W, H); seed = keepSeed;
+    const out = document.createElement('canvas'); out.width = out.height = THUMB_PX;
+    const side = Math.min(W, H) * 0.55;
+    out.getContext('2d').drawImage(cv, (W - side) / 2, (H - side) / 2, side, side, 0, 0, THUMB_PX, THUMB_PX);
+    return out.toDataURL('image/png');
+  }
   const thumbCache = new Map();
   let tr = null, trCam = null;
   const trDir = new V3(-0.34, 0.3, -1).normalize();
@@ -1005,6 +1017,7 @@ export async function createAvatarScene(container, opts = {}) {
     const toggle = ITEMS[key].type === 'toggle';
     if (!toggle && id === 'none') return null;
     const sig = thumbSig(key, id); if (thumbCache.has(sig)) return thumbCache.get(sig);
+    if (sp.custom) { const u = wallThumb(id); thumbCache.set(sig, u); return u; }
     const patch = { ...(sp.ctx || {}), [key]: toggle ? true : id };
     const keys = Object.keys(patch), prev = {};
     keys.forEach((k) => { prev[k] = look[k]; look[k] = patch[k]; });

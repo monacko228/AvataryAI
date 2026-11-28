@@ -401,6 +401,7 @@ function initCustomizer() {
       b.type = "button"; b.className = "tile"; b.setAttribute("aria-pressed", on ? "true" : "false");
       b.title = label; b.setAttribute("aria-label", label);
       const url = optId === "none" ? null : scene.thumbCached(key, optId);
+      if (key === "wall") b.classList.add("fill");
       if (optId === "none") b.classList.add("none");
       else if (url) { const im = new Image(); im.alt = ""; im.src = url; b.appendChild(im); }
       else { b.classList.add("loading"); queueThumb(b, key, optId); }
