@@ -28,7 +28,7 @@ const TXT = {
     deleted: "Акаунт і історію видалено.",
     customize: "Кастомізація", cRandom: "Випадково", cReset: "Скинути", cDone: "Готово",
     gDecor: "Декор", gDesk: "На столі", gExtra: "Додатково",
-    modeOff: "Прибрати 3D", modeOn: "Повернути 3D", research: "Дослідження",
+    download: "Завантажити", modeOff: "Прибрати 3D", modeOn: "Повернути 3D", research: "Дослідження",
   },
   en: {
     back: "← to site", loading: "Loading the room…", placeholder: "Say something…", mute: "Voice",
@@ -53,7 +53,7 @@ const TXT = {
     deleted: "Account and history deleted.",
     customize: "Customize", cRandom: "Random", cReset: "Reset", cDone: "Done",
     gDecor: "Decor", gDesk: "On the desk", gExtra: "Extras",
-    modeOff: "Remove 3D", modeOn: "Bring back 3D", research: "Research",
+    download: "Download", modeOff: "Remove 3D", modeOn: "Bring back 3D", research: "Research",
   },
 }[LANG];
 
@@ -124,11 +124,36 @@ function applyMode() {
 }
 
 function stagger(root) { if (root) Array.from(root.children).forEach((c, i) => c.style.animationDelay = Math.min(i, 12) * 30 + "ms"); }
-function addMessage(role, text) {
+function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+function downloadFile(f) {
+  try {
+    const bin = atob(f.data), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([bytes], { type: f.mime || "application/octet-stream" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  } catch (e) { console.warn("download failed", e); }
+}
+function fileCard(f) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "file-card"; b.title = TXT.download + " " + f.name;
+  const ext = (f.name.split(".").pop() || "file").slice(0, 4).toUpperCase();
+  const ic = document.createElement("span"); ic.className = "fc-ic"; ic.textContent = ext;
+  const info = document.createElement("span"); info.className = "fc-info";
+  const nm = document.createElement("b"); nm.textContent = f.name;
+  const sz = document.createElement("small"); sz.textContent = fmtSize(f.size || 0) + " · " + TXT.download;
+  info.append(nm, sz);
+  b.append(ic, info);
+  b.addEventListener("click", () => downloadFile(f));
+  return b;
+}
+function addMessage(role, text, files) {
   const log = $("log");
   const div = document.createElement("div");
   div.className = "msg " + role;
   div.textContent = text;
+  if (files && files.length) { const w = document.createElement("div"); w.className = "files"; files.forEach((f) => w.appendChild(fileCard(f))); div.appendChild(w); }
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
 }
@@ -267,7 +292,7 @@ async function openChat(id) {
   currentChatId = id;
   rememberChat();
   resetLog(false);
-  d.messages.forEach((m) => addMessage(m.role === "user" ? "user" : "ai", m.text));
+  d.messages.forEach((m) => addMessage(m.role === "user" ? "user" : "ai", m.text, m.files));
   renderChats();
   showPane(false);
 }
@@ -616,7 +641,7 @@ async function sendMessage(text) {
     }
     // Текст і звук стартують разом: поки готується перший шматок озвучки, аватар «думає», а відповідь ще не показана
     let shown = false, tShown = 0;
-    const show = () => { if (!shown) { shown = true; tShown = Math.round(performance.now() - t0); addMessage("ai", reply.replace(/\*\*(.*?)\*\*/g, "$1")); } };
+    const show = () => { if (!shown) { shown = true; tShown = Math.round(performance.now() - t0); addMessage("ai", reply.replace(/\*\*(.*?)\*\*/g, "$1"), data.files); } };
     await playTTS(reply, show);
     show();                        // на випадок помилки озвучки
     if (window.Research) window.Research.onMessage({ mode: sentMode, voice: sentVoice, t_reply: tReply, t_shown: tShown, chars: reply.length });
