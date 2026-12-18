@@ -125,15 +125,34 @@ function applyMode() {
 
 function stagger(root) { if (root) Array.from(root.children).forEach((c, i) => c.style.animationDelay = Math.min(i, 12) * 30 + "ms"); }
 function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(n < 10240 ? 1 : 0) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
-function downloadFile(f) {
-  try {
-    const bin = atob(f.data), bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([bytes], { type: f.mime || "application/octet-stream" }));
-    const a = document.createElement("a");
-    a.href = url; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  } catch (e) { console.warn("download failed", e); }
+function fileToBlob(f) {
+  const bin = atob(f.data), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: f.mime || "application/octet-stream" });
+}
+function anchorDownload(f, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = f.name; a.rel = "noopener"; a.style.display = "none";
+  document.body.appendChild(a); a.click();
+  // iOS/in-app browsers можуть ігнорувати download — тоді відкриваємо файл у вкладці
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
+  return url;
+}
+async function downloadFile(f) {
+  let blob;
+  try { blob = fileToBlob(f); } catch (e) { console.warn("bad file", e); return; }
+  const touch = window.matchMedia && matchMedia("(pointer: coarse)").matches;
+  // Смартфон: системне меню «Поділитись / Зберегти у Файли»
+  if (touch && navigator.canShare && navigator.share) {
+    try {
+      const file = new File([blob], f.name, { type: blob.type });
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: f.name }); return; }
+    } catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { anchorDownload(f, blob); } catch (e) {
+    try { window.open(URL.createObjectURL(blob), "_blank"); } catch (e2) { console.warn("download failed", e2); }
+  }
 }
 function fileCard(f) {
   const b = document.createElement("button");
