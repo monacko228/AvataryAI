@@ -203,6 +203,71 @@ function drawPaintingWaves(ctx, w, h) {
   wave(h * 0.62, 12, '#58b6c4', 0.5); wave(h * 0.72, 16, '#2f93aa', 2); wave(h * 0.82, 20, '#1d6f8c', 4); wave(h * 0.92, 14, '#124f6b', 6);
 }
 
+function drawPaintingWinter(ctx, w, h) {
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#0d1440'); sky.addColorStop(0.65, '#2c4a8f'); sky.addColorStop(1, '#8fb0e0');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+  const disc = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+  disc(w * 0.82, h * 0.2, h * 0.16, 'rgba(255,240,190,.18)'); disc(w * 0.82, h * 0.2, h * 0.095, '#ffefb8');
+  // перша зірка
+  const sx = w * 0.45, sy = h * 0.14;
+  ctx.fillStyle = '#fff6c8';
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = i % 2 ? h * 0.014 : (i % 4 ? h * 0.035 : h * 0.075);
+    ctx.lineTo(sx + Math.sin(a) * r, sy - Math.cos(a) * r);
+  }
+  ctx.fill();
+  const hill = (base, amp, color, k) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) ctx.lineTo(x, base + Math.sin(x * 0.009 + k) * amp);
+    ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+  };
+  const fir = (x, y, size) => {
+    ctx.fillStyle = '#14433b';
+    for (let i = 0; i < 3; i++) {
+      const top = y - size + i * size * 0.24, half = size * (0.2 + i * 0.09);
+      ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x + half, top + size * 0.42); ctx.lineTo(x - half, top + size * 0.42); ctx.fill();
+    }
+  };
+  hill(h * 0.66, 24, '#b9cdee', 1.2);
+  fir(w * 0.08, h * 0.74, h * 0.3); fir(w * 0.18, h * 0.71, h * 0.22); fir(w * 0.9, h * 0.73, h * 0.33);
+  hill(h * 0.76, 18, '#e3edfb', 3.4);
+  // хатка з теплими вікнами
+  const hx = w * 0.52, hy = h * 0.62, hw = w * 0.22, hh = h * 0.2;
+  ctx.fillStyle = '#f3e6cf'; ctx.fillRect(hx, hy, hw, hh);
+  ctx.fillStyle = '#7a4b2a'; ctx.fillRect(hx + hw * 0.74, hy - hh * 0.62, hw * 0.09, hh * 0.5);
+  ctx.fillStyle = '#9a6b3a'; ctx.beginPath(); ctx.moveTo(hx - hw * 0.12, hy + 4); ctx.lineTo(hx + hw * 0.5, hy - hh * 0.75); ctx.lineTo(hx + hw * 1.12, hy + 4); ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = h * 0.028; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(hx - hw * 0.12, hy + 2); ctx.lineTo(hx + hw * 0.5, hy - hh * 0.75); ctx.lineTo(hx + hw * 1.12, hy + 2); ctx.stroke();
+  for (const wx of [0.12, 0.64]) {
+    ctx.fillStyle = '#ffc95a'; ctx.fillRect(hx + hw * wx, hy + hh * 0.3, hw * 0.24, hh * 0.36);
+    ctx.fillStyle = '#7a4b2a'; ctx.fillRect(hx + hw * (wx + 0.11), hy + hh * 0.3, 3, hh * 0.36); ctx.fillRect(hx + hw * wx, hy + hh * 0.47, hw * 0.24, 3);
+  }
+  ctx.fillStyle = '#7a4b2a'; ctx.fillRect(hx + hw * 0.42, hy + hh * 0.42, hw * 0.16, hh * 0.58);
+  hill(h * 0.9, 9, '#f8fbff', 0.4);
+  for (let i = 0; i < 120; i++) disc(hash(i * 7 + 1) * w, hash(i * 3 + 11) * h, hash(i) > 0.8 ? 3.2 : 1.8, 'rgba(255,255,255,.85)');
+}
+
+// Візерунок светра з оленями: «в'язаний» піксель-арт
+const DEER = [
+  '......#.#.#', '......#.#.#', '.......###.', '........#..', '.......###.', '.......##R.',
+  '#.....###..', '.########..', '.########..', '.#.#..#.#..', '.#.#..#.#..',
+];
+function drawDeer(color) {
+  return (ctx, w, h) => {
+    const cols = 30, rows = 26, c = w / cols, r = h / rows;
+    const px = (x, y, col = color) => { ctx.fillStyle = col; ctx.fillRect(Math.floor(x * c), Math.floor(y * r), Math.ceil(c), Math.ceil(r)); };
+    for (let x = 0; x < cols; x++) { px(x, 1); px(x, 3 + (x % 4 < 2 ? x % 4 : 3 - (x % 4))); px(x, 19); }
+    DEER.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      const col = ch === 'R' ? '#ff4d4d' : color;
+      px(2 + x, 6 + y, col); px(cols - 3 - x, 6 + y, col);
+    }));
+    for (const [dx, dy] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0], [-2, -2], [2, -2], [-2, 2], [2, 2], [0, -3], [0, 3]]) px(14.5 + dx, 11 + dy);
+  };
+}
+
 function drawClockFace(ctx, w, h) {
   const c = w / 2;
   ctx.fillStyle = '#2a1f14'; ctx.beginPath(); ctx.arc(c, c, c, 0, 7); ctx.fill();
@@ -261,19 +326,19 @@ export const CATALOG = [
   { id: 'room', title: L('Кімната', 'Room'), items: [
     choice('floor', 'Підлога', 'Floor', swatches(FLOORS, (f) => f.hex)),
     choice('rug', 'Килим', 'Rug', [...swatches(RUGS, (r) => r[2]), { id: 'none', label: L('Без килима', 'No rug'), color: null }]),
-    choice('painting', 'Картина', 'Painting', chips([['sunset', 'Захід', 'Sunset'], ['space', 'Космос', 'Space'], ['waves', 'Хвилі', 'Waves'], ['none', 'Немає', 'None']])),
+    choice('painting', 'Картина', 'Painting', chips([['sunset', 'Захід', 'Sunset'], ['space', 'Космос', 'Space'], ['waves', 'Хвилі', 'Waves'], ['winter', 'Різдвяна ніч', 'Christmas night'], ['none', 'Немає', 'None']])),
     toggle('clock', 'Годинник', 'Clock'), toggle('shelf', 'Полиця з книжками', 'Bookshelf'),
-    toggle('plant', 'Рослина на підлозі', 'Floor plant'), toggle('garland', 'Гірлянда', 'String lights'),
+    toggle('plant', 'Рослина на підлозі', 'Floor plant'), toggle('garland', 'Гірлянда', 'String lights'), toggle('tree', 'Новорічна ялинка', 'Christmas tree'),
   ] },
   { id: 'furniture', title: L('Меблі', 'Furniture'), items: [
     choice('desk', 'Стіл', 'Desk', swatches(DESKS)),
     choice('chair', 'Стілець', 'Chair', swatches(CHAIRS)),
     choice('wall', 'Шпалери', 'Wallpaper', swatches(WALLS, (w) => w.hex)),
     toggle('lamp', 'Лампа', 'Lamp'), toggle('mug', 'Кружка', 'Mug'), toggle('cactus', 'Кактус', 'Cactus'),
-    toggle('books', 'Стопка книжок', 'Book stack'), toggle('duck', 'Гумова качка', 'Rubber duck'), toggle('photo', 'Фоторамка', 'Photo frame'),
+    toggle('books', 'Стопка книжок', 'Book stack'), toggle('duck', 'Гумова качка', 'Rubber duck'), toggle('photo', 'Фоторамка', 'Photo frame'), toggle('kutia', 'Кутя', 'Kutia'),
   ] },
   { id: 'character', title: L('Персонаж', 'Character'), items: [
-    choice('outfit', 'Одяг', 'Outfit', chips([['hoodie', 'Худі', 'Hoodie'], ['tee', 'Футболка', 'T-shirt']])),
+    choice('outfit', 'Одяг', 'Outfit', chips([['hoodie', 'Худі', 'Hoodie'], ['tee', 'Футболка', 'T-shirt'], ['deer', 'Светр з оленями', 'Reindeer sweater']])),
     choice('top', 'Колір верху', 'Top color', swatches(TOPS)),
     choice('pants', 'Штани', 'Pants', swatches(PANTS)),
     choice('shoes', 'Кросівки', 'Sneakers', swatches(SHOES)),
@@ -282,7 +347,7 @@ export const CATALOG = [
     choice('hairColor', 'Колір волосся', 'Hair color', swatches(HAIRS)),
   ] },
   { id: 'accessories', title: L('Аксесуари', 'Accessories'), items: [
-    choice('headwear', 'Головний убір', 'Headwear', chips([['none', 'Без', 'None'], ['cap', 'Кепка', 'Cap'], ['beanie', 'Шапка', 'Beanie']])),
+    choice('headwear', 'Головний убір', 'Headwear', chips([['none', 'Без', 'None'], ['cap', 'Кепка', 'Cap'], ['beanie', 'Шапка', 'Beanie'], ['santa', 'Новорічна шапка', 'Santa hat']])),
     choice('glasses', 'Окуляри', 'Glasses', chips([['none', 'Без', 'None'], ['round', 'Круглі', 'Round'], ['sun', 'Сонцезахисні', 'Sunglasses']])),
     toggle('headphones', 'Навушники з мікрофоном', 'Headphones with mic'), toggle('scarf', 'Шарф', 'Scarf'),
     choice('accent', 'Колір аксесуарів', 'Accessory color', swatches(ACCENTS)),
@@ -290,8 +355,8 @@ export const CATALOG = [
 ];
 
 export const DEFAULT_LOOK = {
-  wall: 'sky', floor: 'oak', rug: 'violet', painting: 'sunset', clock: true, shelf: true, plant: true, garland: false,
-  desk: 'wood', chair: 'wood', lamp: true, mug: true, cactus: true, books: false, duck: false, photo: false,
+  wall: 'sky', floor: 'oak', rug: 'violet', painting: 'sunset', clock: true, shelf: true, plant: true, garland: false, tree: false,
+  desk: 'wood', chair: 'wood', lamp: true, mug: true, cactus: true, books: false, duck: false, photo: false, kutia: false,
   outfit: 'hoodie', top: 'purple', pants: 'navy', shoes: 'white', skin: 'fair', hairStyle: 'fringe', hairColor: 'dark',
   headwear: 'none', glasses: 'none', headphones: true, scarf: false, accent: 'purple',
 };
@@ -400,6 +465,7 @@ export async function createAvatarScene(container, opts = {}) {
     bbBack.position.set(CX, 0.5, Z_BACK - 0.17); bbBack.scale.set(W2, 1, 0.34);
     bbL.position.set(CX - halfW + 0.17, 0.5, cz); bbL.scale.set(0.34, 1, depth);
     bbR.position.set(CX + halfW - 0.17, 0.5, cz); bbR.scale.set(0.34, 1, depth);
+    xmasG.position.x = CX + Math.max(9.4, halfW - 4.8);
   }
 
   // Килим під столом
@@ -411,7 +477,7 @@ export async function createAvatarScene(container, opts = {}) {
 
   // Картина на задній стіні
   const pc = document.createElement('canvas'); pc.width = 840; pc.height = 540;
-  const PAINTINGS = { sunset: drawPainting, space: drawPaintingSpace, waves: drawPaintingWaves };
+  const PAINTINGS = { sunset: drawPainting, space: drawPaintingSpace, waves: drawPaintingWaves, winter: drawPaintingWinter };
   PAINTINGS.sunset(pc.getContext('2d'), pc.width, pc.height);
   const paintTex = new THREE.CanvasTexture(pc); paintTex.colorSpace = THREE.SRGBColorSpace; paintTex.anisotropy = 8;
   const painting = new THREE.Group();
@@ -664,6 +730,33 @@ export async function createAvatarScene(container, opts = {}) {
   bm(0.9, 0.9, 0.9, accentL, 0, hy + 1.35, 0, beanieG);
   head.mesh.add(capG, beanieG);
 
+  // Новорічна шапка: блоки, що звужуються й падають набік, і білий помпон
+  const santaG = new THREE.Group(); head.mesh.add(santaG);
+  const santaRed = new THREE.MeshStandardMaterial({ color: 0xd23241, roughness: 0.85 });
+  const santaFur = new THREE.MeshStandardMaterial({ color: 0xfaf7f2, roughness: 1 });
+  bm(3.2, 0.6, 3.2, santaFur, 0, hy + 0.02, 0, santaG);
+  bm(2.9, 0.75, 2.9, santaRed, 0, hy + 0.66, 0, santaG);
+  bm(2.25, 0.65, 2.25, santaRed, -0.25, hy + 1.3, 0, santaG).rotation.z = 0.12;
+  bm(1.55, 0.6, 1.55, santaRed, -0.75, hy + 1.8, 0, santaG).rotation.z = 0.35;
+  bm(0.95, 0.85, 0.95, santaRed, -1.5, hy + 1.75, 0, santaG).rotation.z = 0.9;
+  bm(0.8, 0.8, 0.8, santaFur, -1.95, hy + 1.2, 0, santaG).rotation.set(0.5, 0.5, 0.5);
+
+  // Светр з оленями: візерунок спереду, білі комір і смужки на рукавах
+  const sweaterG = new THREE.Group(); torso.mesh.add(sweaterG);
+  const knitM = new THREE.MeshStandardMaterial({ color: 0xfff7ea, roughness: 0.9 });
+  const deerTex = canvasTex(300, 312, drawDeer('#fff7ea'));
+  const deerM = new THREE.MeshStandardMaterial({ map: deerTex, transparent: true, roughness: 0.9, depthWrite: false });
+  const deerPlane = new THREE.Mesh(new THREE.PlaneGeometry(torso.dims[0] * 0.98, torso.dims[1] * 0.8), deerM);
+  deerPlane.position.set(0, tTop - torso.dims[1] * 0.43, tFront - 0.02); deerPlane.rotation.y = Math.PI; deerPlane.receiveShadow = true;
+  sweaterG.add(deerPlane);
+  bm(2.3, 0.3, 2.25, knitM, 0, tTop - 0.02, 0, sweaterG);
+  const sleeveBands = [];
+  for (const s of ['L', 'R']) {
+    const u = P['upper' + s], f = P['fore' + s];
+    sleeveBands.push(bm(0.4, u.dims[1] + 0.06, u.dims[2] + 0.06, knitM, 0, 0, 0, u.mesh));
+    sleeveBands.push(bm(f.dims[0] + 0.06, f.dims[1] + 0.06, 0.4, knitM, 0, 0, 0, f.mesh));
+  }
+
   // Навушники з мікрофоном
   const gearM = new THREE.MeshStandardMaterial({ color: PALETTE.gear, roughness: 0.5 });
   const ringM = new THREE.MeshStandardMaterial({ color: ACCENTS.purple, emissive: ACCENTS.purple, emissiveIntensity: 0.7, roughness: 0.4 });
@@ -719,6 +812,72 @@ export async function createAvatarScene(container, opts = {}) {
     b.position.set(pt.x, pt.y - 0.3, pt.z); garlandG.add(b);
   });
   scene.add(garlandG);
+
+  // ── Новорічне (без rnd(), щоб не зсувати випадкові числа решти сцени) ──
+  const solid = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
+  const put = (geo, mat, x, y, z, parent) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+
+  // Ялинка в лівому куті (для глядача це +x)
+  const xmasG = new THREE.Group(); scene.add(xmasG);
+  put(new THREE.CylinderGeometry(1.15, 0.9, 1.5, 16), solid(0xb3343f), 0, 0.75, 0, xmasG);
+  put(new THREE.CylinderGeometry(0.5, 0.6, 1.4, 10), solid(0x6b4226), 0, 2.1, 0, xmasG);
+  const TIERS = [[4.2, 4.6, 2.4], [3.4, 4.2, 5.0], [2.6, 3.8, 7.5], [1.75, 3.2, 9.9]];   // радіус, висота, низ ярусу
+  const needles = [0x1f6b45, 0x24794e, 0x2a8757, 0x31955f].map((c) => solid(c, { flatShading: true }));
+  TIERS.forEach(([r, h, y], i) => put(new THREE.ConeGeometry(r, h, 11), needles[i], 0, y + h / 2, 0, xmasG));
+  const balls = [0xe04f5f, 0xf2b84b, 0x3d7bf0, 0xf4f1ec].map((c) => solid(c, { roughness: 0.3, emissive: c, emissiveIntensity: 0.12 }));
+  const twinkle = [0xffd27a, 0xff9ec4].map((c) => new THREE.MeshBasicMaterial({ color: c }));
+  const onTier = (tier, a, k, out) => {   // точка на поверхні конуса: k — частка висоти знизу
+    const [r, h, y] = TIERS[tier], rr = r * (1 - k) + out;
+    return [Math.sin(a) * rr, y + h * k, -Math.cos(a) * rr];
+  };
+  TIERS.forEach((_, i) => {
+    const n = 8 - i;
+    for (let j = 0; j < n; j++) {
+      const a = (j / n) * Math.PI * 2 + i * 0.7;
+      put(new THREE.SphereGeometry(0.34, 14, 10), balls[(i + j) % 4], ...onTier(i, a, 0.1 + (j % 2) * 0.12, 0.12), xmasG);
+      put(new THREE.SphereGeometry(0.15, 8, 6), twinkle[j % 2], ...onTier(i, a + Math.PI / n, 0.34 - (j % 2) * 0.1, 0.1), xmasG);
+    }
+  });
+  const starShape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.48 : 1.1;
+    starShape[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r);
+  }
+  put(new THREE.ExtrudeGeometry(starShape, { depth: 0.28, bevelEnabled: false }), solid(0xffd84d, { emissive: 0xffb52e, emissiveIntensity: 0.55 }), 0, 13.8, -0.14, xmasG);
+  const gift = (w, h, d, color, ribbon, x, z, ry) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; xmasG.add(g);
+    put(new THREE.BoxGeometry(w, h, d), solid(color), 0, h / 2, 0, g);
+    put(new THREE.BoxGeometry(w * 0.18, h + 0.04, d + 0.04), solid(ribbon), 0, h / 2, 0, g);
+    put(new THREE.BoxGeometry(w + 0.04, h + 0.02, d * 0.18), solid(ribbon), 0, h / 2, 0, g);
+    for (const sx of [1, -1]) put(new THREE.BoxGeometry(w * 0.26, 0.22, 0.3), solid(ribbon), sx * w * 0.14, h + 0.12, 0, g).rotation.z = sx * 0.4;
+  };
+  gift(2.2, 1.7, 2.0, 0x3d7bf0, 0xf4f1ec, -2.7, -2.4, 0.35);
+  gift(1.7, 2.1, 1.7, 0xe04f5f, 0xf2b84b, 2.4, -2.6, -0.3);
+  gift(1.4, 1.1, 1.4, 0x7b61ff, 0xff9ec4, 0.1, -3.7, 0.15);
+  xmasG.position.set(CX + 11, 0, -9.5); xmasG.scale.setScalar(0.9);   // x уточнює layoutShell: ялинка тримається кута
+
+  // Кутя: глиняна миска з пшеницею, маком, родзинками, горіхами та ложкою
+  const kutiaG = new THREE.Group(); scene.add(kutiaG);
+  const clay = solid(0xa8552f, { roughness: 0.55, side: THREE.DoubleSide });
+  const bowlPts = [[0, 0], [0.5, 0], [0.56, 0.12], [0.92, 0.45], [1.04, 0.82], [0.96, 0.84]].map(([x, y]) => new THREE.Vector2(x, y));
+  put(new THREE.LatheGeometry(bowlPts, 24), clay, 0, 0, 0, kutiaG);
+  put(new THREE.TorusGeometry(0.99, 0.07, 8, 28), solid(0xf1e7d6), 0, 0.83, 0, kutiaG).rotation.x = Math.PI / 2;
+  const heap = put(new THREE.SphereGeometry(0.93, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), solid(0xd9a94e), 0, 0.7, 0, kutiaG);
+  heap.scale.y = 0.42;
+  const bits = (n, size, color, k) => {
+    const mat = solid(color);
+    for (let i = 0; i < n; i++) {
+      const rr = Math.sqrt(hash(i * 3 + k)) * 0.8, a = hash(i * 7 + k * 5) * Math.PI * 2;
+      const y = 0.7 + 0.39 * Math.sqrt(Math.max(0, 1 - (rr / 0.93) ** 2));
+      put(new THREE.BoxGeometry(...size), mat, Math.sin(a) * rr, y + 0.02, Math.cos(a) * rr, kutiaG).rotation.set(0, a, 0.3);
+    }
+  };
+  bits(46, [0.14, 0.08, 0.09], 0xf0cf7e, 1); bits(34, [0.06, 0.06, 0.06], 0x241c2e, 2);
+  bits(9, [0.19, 0.13, 0.13], 0x5a2338, 3); bits(6, [0.24, 0.15, 0.2], 0x9a6a3c, 4);
+  const spoon = solid(0x8a5a33);
+  put(new THREE.BoxGeometry(0.14, 1.35, 0.1), spoon, 0.82, 1.38, -0.1, kutiaG).rotation.z = -0.72;
+  put(new THREE.SphereGeometry(0.2, 10, 8), spoon, 0.38, 0.98, -0.1, kutiaG).scale.set(1.2, 0.7, 1);
+  kutiaG.position.set(1.55, deskTop, -21.4);
 
   // ── Стан ──
   const S = {
@@ -866,6 +1025,7 @@ export async function createAvatarScene(container, opts = {}) {
     const d = new Date(), sec = d.getSeconds() + d.getMilliseconds() / 1000, min = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + min / 60;
     secHand.rotation.z = (sec / 60) * Math.PI * 2; minHand.rotation.z = (min / 60) * Math.PI * 2; hourHand.rotation.z = (hr / 12) * Math.PI * 2;
     lampLight.intensity = 90 + Math.sin(S.t * 1.3) * 3;
+    if (!reduceMotion && xmasG.visible) twinkle.forEach((m, i) => m.color.setHex(i ? 0xff9ec4 : 0xffd27a).multiplyScalar(0.7 + 0.3 * Math.sin(S.t * 2.4 + i * Math.PI)));
     if (!reduceMotion) {
       const a = moteGeo.attributes.position;
       for (let i = 0; i < MOTES; i++) {
@@ -912,24 +1072,30 @@ export async function createAvatarScene(container, opts = {}) {
     floor(id) { const d = FLOORS[id]; seed = 13; redraw(floorTex, drawFloor(d.hex || floorHex, d.kind)); },
     rug(id) { rug.visible = id !== 'none'; if (id !== 'none') redraw(rugTex, drawRug(RUGS[id]), true); },
     painting(id) { painting.visible = id !== 'none'; if (id !== 'none') redraw(paintTex, PAINTINGS[id]); },
-    clock(v) { clock.visible = v; }, shelf(v) { shelfG.visible = v; }, plant(v) { floorPlant.visible = v; }, garland(v) { garlandG.visible = v; },
+    clock(v) { clock.visible = v; }, shelf(v) { shelfG.visible = v; }, garland(v) { garlandG.visible = v; },
+    plant(v) { floorPlant.visible = v && !look.tree; },   // ялинка стоїть на місці рослини
+    tree(v) { xmasG.visible = v; floorPlant.visible = look.plant && !v; },
+    kutia(v) { kutiaG.visible = v; duckG.position.set(v ? 2.7 : 1.4, deskTop, v ? -19.2 : -21.3); },   // качка поступається місцем куті
     desk(id) { deskMats.forEach((m) => m.color.set(DESKS[id])); },
     chair(id) { chairMats.forEach((m) => m.color.set(CHAIRS[id])); },
     lamp(v) { lamp.visible = v; lampLight.visible = v; }, mug(v) { mug.visible = v; },
     cactus(v) { if (byId.Quadsphere002) byId.Quadsphere002.visible = v; },
     books(v) { booksG.visible = v; }, duck(v) { duckG.visible = v; }, photo(v) { photoG.visible = v; },
     outfit(id) {
-      const tee = id === 'tee';
-      hoodG.visible = !tee; teeCollar.visible = tee;
+      const tee = id === 'tee', deer = id === 'deer';
+      hoodG.visible = id === 'hoodie'; teeCollar.visible = tee;
+      sweaterG.visible = deer; sleeveBands.forEach((m) => { m.visible = deer; });
       for (const n of ['foreL', 'foreR']) P[n].mesh.material = tee ? mats.head : mats.hoodie;   // у футболки передпліччя голі
     },
-    top(id) { mats.hoodie.color.set(TOPS[id]); mats.hoodie2.color.set(id === 'purple' ? PALETTE.hoodie2 : tint(TOPS[id], 0.72)); },
+    top(id) {
+      const knit = id === 'white' ? '#c9303a' : '#fff7ea'; knitM.color.set(knit); redraw(deerTex, drawDeer(knit), true);
+      mats.hoodie.color.set(TOPS[id]); mats.hoodie2.color.set(id === 'purple' ? PALETTE.hoodie2 : tint(TOPS[id], 0.72)); },
     pants(id) { mats.jeans.color.set(PANTS[id]); },
     shoes(id) { mats.shoe.color.set(SHOES[id]); },
     skin(id) { const c = colorOfHex(SKINS[id]); mats.head.color.copy(c); mats.skin2.color.setRGB(c.r * noseTint[0], c.g * noseTint[1], c.b * noseTint[2]); },
     hairStyle() { updateHair(); },
     hairColor(id) { mats.hair.color.set(HAIRS[id]); browMat.color.set(HAIRS[id]); },
-    headwear(id) { capG.visible = id === 'cap'; beanieG.visible = id === 'beanie'; updateHair(); updateHeadphones(); },
+    headwear(id) { capG.visible = id === 'cap'; beanieG.visible = id === 'beanie'; santaG.visible = id === 'santa'; updateHair(); updateHeadphones(); },
     glasses(id) { glassesRound.visible = id === 'round'; glassesSun.visible = id === 'sun'; },
     headphones() { updateHeadphones(); },
     scarf(v) { scarfG.visible = v; },
@@ -953,13 +1119,14 @@ export async function createAvatarScene(container, opts = {}) {
     plant: { t: () => [floorPlant] }, garland: { t: () => [garlandG] },
     desk: { t: () => [byId.Cube004] }, chair: { t: () => [byId.Cube019] },
     lamp: { t: () => [lamp] }, mug: { t: () => [mug] }, cactus: { t: () => [byId.Quadsphere002] },
+    tree: { t: () => [xmasG] }, kutia: { t: () => [kutiaG] },
     books: { t: () => [booksG] }, duck: { t: () => [duckG] }, photo: { t: () => [photoG] },
     shoes: { t: () => shoeGs },
     wall: { custom: true },
     outfit: { t: () => [character], box: () => ownBox(torso.mesh, 1.0).union(ownBox(head.mesh, 0.4)), sig: ['top', 'skin'], ctx: { scarf: false, headwear: 'none' } },
     scarf: { t: () => [character], box: () => new THREE.Box3().setFromObject(scarfG).union(ownBox(head.mesh, 0.2)).expandByScalar(0.9), sig: ['accent', 'outfit'], ctx: { top: 'white', headwear: 'none' } },
     hairStyle: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: HEAD_CTX, ctx: { headwear: 'none', headphones: false, glasses: 'none' } },
-    headwear: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headphones: false, glasses: 'none' } },
+    headwear: { t: () => [head.mesh], box: () => { const b = ownBox(head.mesh, 0.55); b.max.y += 0.7; return b; }, sig: [...HEAD_CTX, 'accent'], ctx: { headphones: false, glasses: 'none' } },
     glasses: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headwear: 'none', headphones: false } },
     headphones: { t: () => [head.mesh], box: () => ownBox(head.mesh, 0.55), sig: [...HEAD_CTX, 'accent'], ctx: { headwear: 'none', glasses: 'none' } },
   };
