@@ -335,7 +335,7 @@ export const CATALOG = [
     choice('chair', 'Стілець', 'Chair', swatches(CHAIRS)),
     choice('wall', 'Шпалери', 'Wallpaper', swatches(WALLS, (w) => w.hex)),
     toggle('lamp', 'Лампа', 'Lamp'), toggle('mug', 'Кружка', 'Mug'), toggle('cactus', 'Кактус', 'Cactus'),
-    toggle('books', 'Стопка книжок', 'Book stack'), toggle('duck', 'Гумова качка', 'Rubber duck'), toggle('photo', 'Фоторамка', 'Photo frame'), toggle('kutia', 'Кутя', 'Kutia'),
+    toggle('books', 'Стопка книжок', 'Book stack'), toggle('duck', 'Гумова качка', 'Rubber duck'), toggle('photo', 'Фоторамка', 'Photo frame'),
   ] },
   { id: 'character', title: L('Персонаж', 'Character'), items: [
     choice('outfit', 'Одяг', 'Outfit', chips([['hoodie', 'Худі', 'Hoodie'], ['tee', 'Футболка', 'T-shirt'], ['deer', 'Светр з оленями', 'Reindeer sweater']])),
@@ -355,10 +355,10 @@ export const CATALOG = [
 ];
 
 export const DEFAULT_LOOK = {
-  wall: 'sky', floor: 'oak', rug: 'violet', painting: 'sunset', clock: true, shelf: true, plant: true, garland: false, tree: false,
-  desk: 'wood', chair: 'wood', lamp: true, mug: true, cactus: true, books: false, duck: false, photo: false, kutia: false,
-  outfit: 'hoodie', top: 'purple', pants: 'navy', shoes: 'white', skin: 'fair', hairStyle: 'fringe', hairColor: 'dark',
-  headwear: 'none', glasses: 'none', headphones: true, scarf: false, accent: 'purple',
+  wall: 'sky', floor: 'oak', rug: 'violet', painting: 'sunset', clock: true, shelf: true, plant: true, garland: false, tree: true,
+  desk: 'wood', chair: 'wood', lamp: true, mug: true, cactus: true, books: false, duck: false, photo: false,
+  outfit: 'deer', top: 'red', pants: 'navy', shoes: 'white', skin: 'fair', hairStyle: 'fringe', hairColor: 'dark',
+  headwear: 'santa', glasses: 'none', headphones: true, scarf: false, accent: 'purple',
 };
 const ITEMS = Object.fromEntries(CATALOG.flatMap((g) => g.items).map((it) => [it.key, it]));
 function validValue(key, v) {
@@ -372,7 +372,18 @@ function sanitizeLook(raw) {
   return out;
 }
 const LOOK_KEY = 'avataryai_look';
-function loadLook() { try { return sanitizeLook(JSON.parse(localStorage.getItem(LOOK_KEY) || 'null')); } catch (e) { return { ...DEFAULT_LOOK }; } }
+// Новорічний сезон: один раз вдягаємо свято навіть тим, у кого вже збережений свій вигляд
+const SEASON_KEY = 'avataryai_season', SEASON = 'ny2027';
+function loadLook() {
+  try {
+    const out = sanitizeLook(JSON.parse(localStorage.getItem(LOOK_KEY) || 'null'));
+    if (localStorage.getItem(SEASON_KEY) !== SEASON) {
+      for (const k of ['tree', 'outfit', 'top', 'headwear']) out[k] = DEFAULT_LOOK[k];
+      saveLook(out); localStorage.setItem(SEASON_KEY, SEASON);
+    }
+    return out;
+  } catch (e) { return { ...DEFAULT_LOOK }; }
+}
 function saveLook(look) { try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch (e) { /* приватний режим */ } }
 
 export async function createAvatarScene(container, opts = {}) {
@@ -856,29 +867,6 @@ export async function createAvatarScene(container, opts = {}) {
   gift(1.4, 1.1, 1.4, 0x7b61ff, 0xff9ec4, 0.1, -3.7, 0.15);
   xmasG.position.set(CX + 11, 0, -9.5); xmasG.scale.setScalar(0.9);   // x уточнює layoutShell: ялинка тримається кута
 
-  // Кутя: глиняна миска з пшеницею, маком, родзинками, горіхами та ложкою
-  const kutiaG = new THREE.Group(); scene.add(kutiaG);
-  const clay = solid(0xa8552f, { roughness: 0.55, side: THREE.DoubleSide });
-  const bowlPts = [[0, 0], [0.5, 0], [0.56, 0.12], [0.92, 0.45], [1.04, 0.82], [0.96, 0.84]].map(([x, y]) => new THREE.Vector2(x, y));
-  put(new THREE.LatheGeometry(bowlPts, 24), clay, 0, 0, 0, kutiaG);
-  put(new THREE.TorusGeometry(0.99, 0.07, 8, 28), solid(0xf1e7d6), 0, 0.83, 0, kutiaG).rotation.x = Math.PI / 2;
-  const heap = put(new THREE.SphereGeometry(0.93, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), solid(0xd9a94e), 0, 0.7, 0, kutiaG);
-  heap.scale.y = 0.42;
-  const bits = (n, size, color, k) => {
-    const mat = solid(color);
-    for (let i = 0; i < n; i++) {
-      const rr = Math.sqrt(hash(i * 3 + k)) * 0.8, a = hash(i * 7 + k * 5) * Math.PI * 2;
-      const y = 0.7 + 0.39 * Math.sqrt(Math.max(0, 1 - (rr / 0.93) ** 2));
-      put(new THREE.BoxGeometry(...size), mat, Math.sin(a) * rr, y + 0.02, Math.cos(a) * rr, kutiaG).rotation.set(0, a, 0.3);
-    }
-  };
-  bits(46, [0.14, 0.08, 0.09], 0xf0cf7e, 1); bits(34, [0.06, 0.06, 0.06], 0x241c2e, 2);
-  bits(9, [0.19, 0.13, 0.13], 0x5a2338, 3); bits(6, [0.24, 0.15, 0.2], 0x9a6a3c, 4);
-  const spoon = solid(0x8a5a33);
-  put(new THREE.BoxGeometry(0.14, 1.35, 0.1), spoon, 0.82, 1.38, -0.1, kutiaG).rotation.z = -0.72;
-  put(new THREE.SphereGeometry(0.2, 10, 8), spoon, 0.38, 0.98, -0.1, kutiaG).scale.set(1.2, 0.7, 1);
-  kutiaG.position.set(1.55, deskTop, -21.4);
-
   // ── Стан ──
   const S = {
     state: 'idle', think: 0, mouth: 0, mouthTarget: 0, mouthSetAt: -1e9,
@@ -1075,7 +1063,6 @@ export async function createAvatarScene(container, opts = {}) {
     clock(v) { clock.visible = v; }, shelf(v) { shelfG.visible = v; }, garland(v) { garlandG.visible = v; },
     plant(v) { floorPlant.visible = v && !look.tree; },   // ялинка стоїть на місці рослини
     tree(v) { xmasG.visible = v; floorPlant.visible = look.plant && !v; },
-    kutia(v) { kutiaG.visible = v; duckG.position.set(v ? 2.7 : 1.4, deskTop, v ? -19.2 : -21.3); },   // качка поступається місцем куті
     desk(id) { deskMats.forEach((m) => m.color.set(DESKS[id])); },
     chair(id) { chairMats.forEach((m) => m.color.set(CHAIRS[id])); },
     lamp(v) { lamp.visible = v; lampLight.visible = v; }, mug(v) { mug.visible = v; },
@@ -1119,7 +1106,7 @@ export async function createAvatarScene(container, opts = {}) {
     plant: { t: () => [floorPlant] }, garland: { t: () => [garlandG] },
     desk: { t: () => [byId.Cube004] }, chair: { t: () => [byId.Cube019] },
     lamp: { t: () => [lamp] }, mug: { t: () => [mug] }, cactus: { t: () => [byId.Quadsphere002] },
-    tree: { t: () => [xmasG] }, kutia: { t: () => [kutiaG] },
+    tree: { t: () => [xmasG] },
     books: { t: () => [booksG] }, duck: { t: () => [duckG] }, photo: { t: () => [photoG] },
     shoes: { t: () => shoeGs },
     wall: { custom: true },
