@@ -800,8 +800,18 @@
   fetch('donors.json', { cache: 'no-cache' })
     .then(function(r) { return r.ok ? r.json() : []; })
     .then(function(list) {
-      var top = list
-        .filter(function(d) { return d && d.name && d.amount > 0; })
+      // кожен донат — окремий рядок у donors.json; суми з одним ніком додаються тут
+      var byName = new Map();
+      list.forEach(function(d, i) {
+        if (!d || !d.name || !(Number(d.amount) > 0)) return;
+        var name = String(d.name).trim();
+        var key = name.toLowerCase();
+        if (key === 'anon' || key === 'анонім') key += '#' + i;   // аноніми — різні люди
+        var row = byName.get(key) || { name: name, amount: 0 };
+        row.amount += Number(d.amount);
+        byName.set(key, row);
+      });
+      var top = Array.from(byName.values())
         .sort(function(a, b) { return b.amount - a.amount; })
         .slice(0, 10);
       if (!top.length) return;
